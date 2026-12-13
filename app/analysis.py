@@ -3,7 +3,7 @@ from typing import Literal
 from unicodedata import normalize
 
 from .data import DataUnavailable, match_events
-from .schemas import EventKind, MatchEvent, PlayerProfile, PlayerStats, Score
+from .schemas import EventKind, MatchEvent, Period, PlayerProfile, PlayerStats, Score
 
 CARDS: dict[str, EventKind] = {
     "Yellow Card": "amarelo",
@@ -30,7 +30,6 @@ STAT_LABELS = {
     "assists": "Assistências",
 }
 Metric = Literal["passes", "passes_completed", "shots", "tackles", "goals", "assists"]
-Period = Literal[1, 2, 3, 4, 5]
 
 
 class PlayerNotFound(LookupError):
@@ -161,7 +160,7 @@ class Match:
                 raise AmbiguousPlayer(f"Nome ambíguo. Selecione um ID entre {options}.")
         raise PlayerNotFound(f"Jogador {name_or_id!r} não encontrado nesta partida.")
 
-    def filter_events(self, kind: EventKind | None = None, period: Period | None = None) -> list[MatchEvent]:
+    def filter_events(self, kind: EventKind | None = None, period: int | None = None) -> list[MatchEvent]:
         return [
             event for event in self.highlights
             if (kind is None or event.kind == kind) and (period is None or event.period == period)

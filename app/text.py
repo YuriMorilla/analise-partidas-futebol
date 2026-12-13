@@ -31,7 +31,7 @@ def _generate(task: str, facts: dict, fallback: str) -> GeneratedText:
         try:
             with OpenAI(timeout=45, max_retries=1) as client:
                 response = client.responses.create(
-                    model=model_name(), max_output_tokens=1100,
+                    model=model_name(), max_output_tokens=1600, store=False,
                     instructions=(
                         "Você é analista de futebol. Escreva em português do Brasil, em até três "
                         "parágrafos curtos. Use os dados estruturados como única fonte de fatos. "

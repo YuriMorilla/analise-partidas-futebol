@@ -8,6 +8,7 @@ EventKind = Literal[
     "gol", "gol_contra", "assistencia", "amarelo", "segundo_amarelo",
     "vermelho", "substituicao", "penalti_convertido", "penalti_perdido",
 ]
+Period = Literal[1, 2, 3, 4, 5]
 
 
 class MatchEvent(BaseModel):
@@ -84,3 +85,22 @@ class ProfileRequest(MatchRequest):
 
 class NarrationRequest(MatchRequest):
     style: Style = "formal"
+
+
+class EventRequest(MatchRequest):
+    kind: EventKind | None = None
+    period: int | None = Field(default=None, ge=1, le=5)
+
+
+class ComparisonRequest(MatchRequest):
+    player_a: str = Field(min_length=1, max_length=150)
+    player_b: str = Field(min_length=1, max_length=150)
+
+
+class QuestionRequest(MatchRequest):
+    question: str = Field(min_length=1, max_length=500, pattern=r"\S")
+
+
+class MatchQuestion(BaseModel):
+    match_id: int
+    answer: str
