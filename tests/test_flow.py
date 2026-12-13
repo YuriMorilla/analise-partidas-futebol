@@ -125,6 +125,8 @@ def test_ollama_works_without_a_key(match, monkeypatch):
     assert models.model_provider() == "ollama"
     assert text.summarize(match).summary.source == "llm"
     assert "first_goals" in mock_model.invoke.call_args.args[0][1][1]
+    mock_model.invoke.return_value = AIMessage(content="Azul venceu", response_metadata={"done_reason": "length"})
+    assert text.summarize(match).summary.source == "deterministico"
 
 
 def test_streamlit_flow(match, monkeypatch):
