@@ -4,6 +4,7 @@ import streamlit as st
 from app.agent import AgentUnavailable, ask_match
 from app.analysis import EVENT_LABELS, STAT_LABELS, load_match
 from app.data import DataUnavailable, MatchNotFound
+from app.schemas import GeneratedText
 from app.text import analyze_player, llm_configured, narrate, summarize
 
 STYLES = {"Formal": "formal", "Humorístico": "humoristico", "Técnico": "tecnico"}
@@ -15,21 +16,20 @@ PERIODS = {
     5: "Disputa de pênaltis",
 }
 
-st.set_page_config(page_title="Análise de partidas", page_icon="⚽", layout="wide")
+st.set_page_config(page_title="Análise de partidas", layout="wide")
 st.title("Análise de partidas")
-st.caption("Explore lances e compare jogadores com dados da StatsBomb.")
 
 with st.sidebar:
     st.header("Partida")
     with st.form("match_form"):
         match_id = st.number_input("ID StatsBomb", min_value=1, value=3869685, step=1)
         submitted = st.form_submit_button("Carregar partida", type="primary", width="stretch")
-    st.caption("3869685 · Argentina × França, final de 2022")
-    st.markdown("[Dados da partida: StatsBomb Open Data](https://github.com/statsbomb/open-data)")
+    st.caption("3869685 corresponde à final da Copa de 2022.")
+    st.markdown("[Dados da StatsBomb](https://github.com/statsbomb/open-data)")
 
 if submitted or "match" not in st.session_state:
     try:
-        with st.spinner("Consultando a StatsBomb…"):
+        with st.spinner("Carregando partida..."):
             st.session_state.match = load_match(int(match_id))
         st.session_state.results = {}
     except (MatchNotFound, DataUnavailable) as exc:
@@ -43,18 +43,19 @@ results = st.session_state.results
 st.header(f"{score.first_team} {score.first_goals} × {score.second_goals} {score.second_team}")
 st.caption(f"Partida {match.id}")
 if score.first_shootout is not None:
-    st.markdown(f"**Disputa de pênaltis** · {score.first_shootout} × {score.second_shootout}")
+    st.markdown(f"**Pênaltis** ({score.first_shootout} × {score.second_shootout})")
 
-events_tab, players_tab, texts_tab, agent_tab = st.tabs(["Lances", "Jogadores", "Resumo e narração", "Pergunte à partida"])
+events_tab, players_tab, texts_tab, agent_tab = st.tabs(
+    ["Lances", "Jogadores", "Resumo e narração", "Perguntas"]
+)
 
 
-def render_text(result) -> None:
+def render_text(result: GeneratedText) -> None:
     st.write(result.text)
-    st.caption("Gerado por IA" if result.source == "llm" else "Gerado a partir das estatísticas por regras.")
+    st.caption("OpenAI" if result.source == "llm" else "Texto local")
 
 
 with events_tab:
-    st.subheader("Lances da partida")
     left, right = st.columns([2, 1])
     kinds = left.multiselect("Tipos de lance", list(EVENT_LABELS), format_func=EVENT_LABELS.__getitem__)
     period = right.selectbox("Período", [None, *PERIODS], format_func=lambda p: PERIODS.get(p, "Todos"))
@@ -69,8 +70,8 @@ with events_tab:
                 "Período": PERIODS[e.period],
                 "Lance": EVENT_LABELS[e.kind],
                 "Equipe": e.team,
-                "Jogador": e.player or "—",
-                "Relacionado": e.related_player or "—",
+                "Jogador": e.player,
+                "Relacionado": e.related_player,
             }
             for e in filtered
         ]), hide_index=True, width="stretch")
@@ -79,14 +80,13 @@ with events_tab:
 
 
 with players_tab:
-    st.subheader("Perfil e comparação")
     options = sorted(match.players, key=lambda pid: match.players[pid][0])
 
     def player_label(pid: int | None) -> str:
         if pid is None:
             return "Selecione um jogador"
         name, team = match.players[pid]
-        return f"{name} · {team}"
+        return f"{name} ({team})"
 
     first_picker, second_picker = st.columns(2)
     first = first_picker.selectbox("Jogador", options, format_func=player_label, key=f"first_{match.id}")
@@ -99,7 +99,7 @@ with players_tab:
     table = []
     chart = []
     for profile in profiles:
-        label = f"{profile.name} · {profile.team}" if len(profiles) > 1 else profile.name
+        label = f"{profile.name} ({profile.team})" if len(profiles) > 1 else profile.name
         stats = {STAT_LABELS[k]: v for k, v in profile.stats.model_dump().items()}
         table.append({
             "Jogador": label, "Equipe": profile.team,
@@ -110,7 +110,7 @@ with players_tab:
     st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch")
     st.bar_chart(pd.DataFrame(chart), x="Métrica", y="Total", color="Jogador", stack=False)
     if st.button("Analisar jogador"):
-        with st.spinner("Preparando análise…"):
+        with st.spinner("Analisando jogador..."):
             results[("profile", first)] = analyze_player(first_profile).analysis
     if ("profile", first) in results:
         render_text(results[("profile", first)])
@@ -121,7 +121,7 @@ with texts_tab:
     with summary_column:
         st.subheader("Resumo")
         if st.button("Gerar resumo"):
-            with st.spinner("Preparando resumo…"):
+            with st.spinner("Gerando resumo..."):
                 results["summary"] = summarize(match).summary
         if "summary" in results:
             render_text(results["summary"])
@@ -130,25 +130,28 @@ with texts_tab:
         style_label = st.selectbox("Estilo", STYLES)
         style = STYLES[style_label]
         if st.button("Gerar narração"):
-            with st.spinner("Preparando narração…"):
+            with st.spinner("Gerando narração..."):
                 results[("narration", style)] = narrate(match, style).narration
         if ("narration", style) in results:
             render_text(results[("narration", style)])
 
 
 with agent_tab:
-    st.subheader("Pergunte à partida")
     available = llm_configured()
     if not available:
         st.info("Configure OPENAI_API_KEY no arquivo .env para usar o agente.")
-    st.caption("Exemplos: Quem deu mais passes? Quem mais finalizou no primeiro tempo?")
     with st.form("question_form"):
-        question = st.text_input("Sua pergunta", max_chars=500, disabled=not available)
+        question = st.text_input(
+            "Pergunta sobre a partida",
+            placeholder="Quem deu mais passes no primeiro tempo?",
+            max_chars=500,
+            disabled=not available,
+        )
         asked = st.form_submit_button("Consultar agente", disabled=not available)
     if asked and question.strip():
         results.pop("answer", None)
         try:
-            with st.spinner("Consultando os dados da partida…"):
+            with st.spinner("Consultando a partida..."):
                 results["answer"] = (question.strip(), ask_match(match, question.strip()))
         except AgentUnavailable as exc:
             st.error(str(exc))

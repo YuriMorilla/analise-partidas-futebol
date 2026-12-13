@@ -1,13 +1,10 @@
 # Análise de partidas de futebol
 
-Explore os eventos de uma partida do StatsBomb Open Data. O projeto reúne uma API REST em FastAPI e um painel em Streamlit. As duas versões usam a mesma lógica de análise e podem ser executadas independentemente.
-
-- **FastAPI** oferece resumo, narração, perfil, filtros por lance e período, comparação de jogadores e perguntas via agente. O Swagger permite testar as rotas e consultar os esquemas Pydantic.
-- **Streamlit** apresenta placar, tabela filtrável de lances, gráficos de estatísticas e a comparação lado a lado. O agente ReAct do LangChain consulta ferramentas de eventos, comparação, rankings e placar.
+API em FastAPI e painel em Streamlit para analisar partidas do StatsBomb Open Data. As duas aplicações podem ser executadas separadamente.
 
 ## Ambiente
 
-Use Python 3.10 ou superior. O ambiente de desenvolvimento foi validado com Python 3.12. O acesso aos dados abertos requer internet. O modo com IA usa a API da OpenAI.
+Use Python 3.10 ou superior. O acesso aos dados da StatsBomb requer internet.
 
 ```bash
 git clone https://github.com/YuriMorilla/analise-partidas-futebol.git
@@ -21,7 +18,7 @@ Ative o ambiente com `.\.venv\Scripts\Activate.ps1` no PowerShell ou `source .ve
 python -m pip install -r requirements.txt
 ```
 
-Para ativar a IA, copie `.env.example` para `.env` e preencha `OPENAI_API_KEY`. O valor de `OPENAI_MODEL` pode ser alterado para outro modelo OpenAI compatível com chamadas de ferramentas via Responses API. Sem chave, resumos, perfis e os três estilos de narração usam texto gerado por regras. O agente fica disponível após a configuração da chave.
+Para habilitar o agente e os textos da OpenAI, copie `.env.example` para `.env` e preencha `OPENAI_API_KEY`. Use `OPENAI_MODEL` para selecionar um modelo que aceite chamadas de ferramentas pela Responses API. Sem a chave, o resumo, o perfil e a narração usam os dados da partida para compor o texto localmente.
 
 ## FastAPI
 
@@ -48,20 +45,20 @@ O parâmetro `player` aceita ID, nome completo ou trecho de nome único. Um trec
 python -m streamlit run streamlit_app.py
 ```
 
-Abra o [painel local](http://localhost:8501). A final de 2022 vem selecionada. Escolha um ID na barra lateral e clique em **Carregar partida** para explorar outro jogo. Use **Lances** para filtrar a cronologia, **Jogadores** para ver o perfil e comparar estatísticas, **Resumo e narração** para selecionar um estilo e **Pergunte à partida** para consultar o agente.
+Abra o [painel local](http://localhost:8501). O primeiro jogo exibido é a final da Copa de 2022. Para carregar outro, informe seu ID na barra lateral. O painel tem abas de lances, jogadores, resumo e narração, e perguntas ao agente.
 
 ## Exemplos de resultados
 
-- **Resumo** · Argentina e França empataram por 3 a 3. A Argentina venceu por 4 a 2 na disputa de pênaltis.
-- **Perfil de Messi** · 60 passes, 49 certos, 5 finalizações, 2 tentativas de desarme e 2 gols em 141,4 minutos de relógio da partida, incluindo acréscimos e prorrogação.
-- **Narração formal** · Lionel Messi abriu o placar aos 22 minutos e Ángel Di María ampliou no primeiro tempo. A França empatou com dois gols de Kylian Mbappé.
-- **Agente** · “Quem deu mais passes?” Enzo Fernandez, com 94 passes tentados. “Quem mais finalizou no primeiro tempo?” Ángel Di María e Alexis Mac Allister, com duas finalizações cada.
+- O resumo da final registra o empate por 3 a 3 e a vitória da Argentina por 4 a 2 nos pênaltis.
+- No perfil de Messi, constam 60 passes (49 certos), 5 finalizações, 2 tentativas de desarme e 2 gols em 141,4 minutos, com acréscimos e prorrogação.
+- Na narração formal, Messi abre o placar aos 22 minutos. Di María amplia no primeiro tempo, e Mbappé marca os dois gols do empate francês.
+- À pergunta “Quem deu mais passes?”, o agente identifica Enzo Fernandez, com 94 tentativas. No primeiro tempo, Di María e Mac Allister lideram as finalizações com duas cada.
 
-Os exemplos de texto podem variar com o estilo e com o modelo. A origem dos números e as definições das métricas estão na [nota metodológica](docs/metodologia.md).
+Consulte as [definições das métricas](docs/metodologia.md).
 
 ## Dados e testes
 
-A função `app.data.get_raw_match(match_id)` consulta o StatsBombPy e retorna a lista cronológica de registros aninhados. Por exemplo:
+`get_raw_match` retorna os eventos do StatsBombPy em ordem cronológica.
 
 ```python
 from app.data import get_raw_match

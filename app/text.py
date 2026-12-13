@@ -12,9 +12,9 @@ from .schemas import GeneratedText, MatchEvent, MatchNarration, MatchSummary, Pl
 load_dotenv()
 logger = logging.getLogger(__name__)
 STYLES: dict[Style, str] = {
-    "formal": "Formal, objetivo e sóbrio, como uma transmissão profissional.",
-    "humoristico": "Descontraído, com humor leve e metáforas que preservem os fatos.",
-    "tecnico": "Analítico, com sequência dos gols, participação nas jogadas e cartões registrados.",
+    "formal": "Descreva o placar e os lances em tom de transmissão esportiva.",
+    "humoristico": "Use o resultado ou os lances como ponto de partida para o humor.",
+    "tecnico": "Explique a sequência dos lances com as estatísticas disponíveis.",
 }
 
 
@@ -48,23 +48,28 @@ def _generate(task: str, facts: dict, fallback: str) -> GeneratedText:
     return GeneratedText(text=fallback, source="deterministico")
 
 
-def score_sentence(score: Score) -> str:
+def score_sentence(score: Score, *, casual: bool = False) -> str:
     first, second = score.first_team, score.second_team
     a, b = score.first_goals, score.second_goals
     if a == b:
-        text = f"{first} e {second} empataram por {a} a {b}."
+        verb = "ficaram no" if casual else "empataram por"
+        text = f"{first} e {second} {verb} {a} a {b}."
     elif a > b:
-        text = f"{first} venceu {second} por {a} a {b}."
+        verb = "levou a melhor sobre" if casual else "venceu"
+        text = f"{first} {verb} {second} por {a} a {b}."
     else:
-        text = f"{second} venceu {first} por {b} a {a}."
+        verb = "levou a melhor sobre" if casual else "venceu"
+        text = f"{second} {verb} {first} por {b} a {a}."
     x, y = score.first_shootout, score.second_shootout
     if x is not None and y is not None:
-        if x > y:
-            text += f" Na disputa de pênaltis, {first} venceu por {x} a {y}."
-        elif y > x:
-            text += f" Na disputa de pênaltis, {second} venceu por {y} a {x}."
-        else:
+        if x == y:
             text += f" A disputa de pênaltis tem registro de {x} a {y}."
+        else:
+            winner, won, lost = (first, x, y) if x > y else (second, y, x)
+            if casual:
+                text += f" A decisão foi na marca da cal e deu {winner}, {won} a {lost}."
+            else:
+                text += f" Na disputa de pênaltis, {winner} venceu por {won} a {lost}."
     return text
 
 
@@ -84,23 +89,29 @@ def _match_text(match: Match, style: Style | None = None) -> GeneratedText:
     events = [event for event in match.highlights if event.kind != "substituicao"]
     goals = [event for event in events if event.kind in {"gol", "gol_contra", "assistencia"}]
     counts = Counter(event.kind for event in events)
-    paragraphs = [score_sentence(match.score)]
-    if style == "humoristico":
-        intro = "Pode guardar a calculadora e pegar a pipoca. "
-        paragraphs[0] = intro + paragraphs[0]
+    paragraphs = [score_sentence(match.score, casual=style == "humoristico")]
     if goals:
         paragraphs.append(". ".join(describe_event(event) for event in goals) + ".")
     if style == "tecnico":
         team_stats: dict[str, Counter] = {team: Counter() for team in match.teams}
         for pid, stats in match.statistics().items():
             team_stats[match.players[pid][1]].update(stats.model_dump())
-        paragraphs.append(" · ".join(
-            f"{team} teve {stats['shots']} finalizações e acertou {stats['passes_completed']} de {stats['passes']} passes"
+        paragraphs.append(" ".join(
+            f"{team} teve {stats['shots']} finalizações e acertou {stats['passes_completed']} de {stats['passes']} passes."
             for team, stats in team_stats.items()
-        ) + ".")
-    cards = [f"{EVENT_LABELS[kind].lower()}: {counts[kind]}" for kind in ("amarelo", "segundo_amarelo", "vermelho") if counts[kind]]
+        ))
+    cards = []
+    for kind, singular, plural in (
+        ("amarelo", "cartão amarelo", "cartões amarelos"),
+        ("segundo_amarelo", "expulsão por segundo amarelo", "expulsões por segundo amarelo"),
+        ("vermelho", "cartão vermelho direto", "cartões vermelhos diretos"),
+    ):
+        total = counts[kind]
+        if total:
+            cards.append(f"{total} {singular if total == 1 else plural}")
     if cards:
-        paragraphs.append("Disciplina registrada — " + ", ".join(cards) + ".")
+        listed = " e ".join(filter(None, [", ".join(cards[:-1]), cards[-1]]))
+        paragraphs.append(f"A partida teve {listed}.")
     facts = {
         "placar": match.score.model_dump(),
         "eventos": [event.model_dump() for event in events],
@@ -109,7 +120,7 @@ def _match_text(match: Match, style: Style | None = None) -> GeneratedText:
         facts["estatisticas_por_equipe"] = team_stats
     task = "Resuma a partida e destaque gols, assistências e cartões relevantes."
     if style:
-        task = f"Narre a partida. Estilo solicitado: {STYLES[style]}"
+        task = f"Narre a partida. {STYLES[style]}"
     return _generate(task, facts, "\n\n".join(paragraphs))
 
 

@@ -15,7 +15,7 @@ class DataUnavailable(RuntimeError):
 
 
 def get_raw_match(match_id: int) -> list[dict]:
-    """Retorna os eventos StatsBombPy no formato aninhado, em ordem cronológica."""
+    """Busca os eventos da partida e os ordena pelo índice da StatsBomb."""
     if match_id < 1:
         raise ValueError("O ID da partida deve ser positivo.")
     try:
@@ -33,5 +33,5 @@ def get_raw_match(match_id: int) -> list[dict]:
 
 @lru_cache(maxsize=8)
 def match_events(match_id: int) -> tuple[dict, ...]:
-    """Mantém os eventos em memória. Consumidores tratam os registros como somente leitura."""
+    """Retorna os eventos em cache. Trate os dicionários como somente leitura."""
     return tuple(get_raw_match(match_id))

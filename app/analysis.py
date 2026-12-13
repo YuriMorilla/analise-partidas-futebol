@@ -18,8 +18,8 @@ EVENT_LABELS: dict[EventKind, str] = {
     "segundo_amarelo": "Segundo amarelo",
     "vermelho": "Cartão vermelho",
     "substituicao": "Substituição",
-    "penalti_convertido": "Disputa · pênalti convertido",
-    "penalti_perdido": "Disputa · pênalti perdido",
+    "penalti_convertido": "Pênalti convertido na disputa",
+    "penalti_perdido": "Pênalti perdido na disputa",
 }
 STAT_LABELS = {
     "passes": "Passes",
@@ -200,7 +200,6 @@ class Match:
             for e in self.events if e["type"]["name"] == "Half End" and e["period"] < 5
         }
 
-        # Somar a duração real dos períodos evita sobrepor os acréscimos.
         def elapsed(event: dict) -> float | None:
             earlier = range(1, event["period"])
             if any(period not in ends for period in earlier):
@@ -218,10 +217,9 @@ class Match:
                 kind == "Substitution" or _card(e) in {"vermelho", "segundo_amarelo"}
                 or (kind == "Player Off" and e.get("player_off", {}).get("permanent"))
             ):
-                if entered is None:
-                    continue  # Uma expulsão no banco não encerra tempo em campo.
-                exited = elapsed(e)
-                return started, round(max(0, exited - entered) / 60, 1) if exited is not None else None
+                if entered is not None:
+                    exited = elapsed(e)
+                    return started, round(max(0, exited - entered) / 60, 1) if exited is not None else None
 
         last_period = max(e["period"] for e in self.events if e["period"] < 5)
         duration = sum(ends.values()) if all(p in ends for p in range(1, last_period + 1)) else None

@@ -28,4 +28,4 @@ Os minutos incluem acréscimos. Pausas entre os períodos são excluídas. Quand
 
 ## Textos e agente
 
-A análise calcula placar, cronologia e perfis antes de consultar o LLM. O resumo e a narração enviam os fatos estruturados da partida. As ferramentas do agente operam apenas sobre a partida selecionada, com filtros de tipos de evento e de período. Os rankings devolvem todos os jogadores empatados no primeiro lugar; o agente usa esse retorno para redigir a resposta.
+Placares e estatísticas são calculados no aplicativo. O modelo recebe esses dados para redigir os textos. O agente consulta a partida selecionada e pode filtrar lances por tipo e período. Os rankings incluem todos os jogadores empatados em primeiro lugar.

@@ -24,7 +24,7 @@ def match_tools(match: Match) -> list:
         jogador: str | None = None,
         inicio: Annotated[int, Field(ge=0)] = 0,
     ) -> dict:
-        """Filtra lances decisivos por tipo, período (1 a 5) e nome ou ID de jogador. Retorna até 20 lances por página."""
+        """Lista até 20 lances por página, com filtros de tipo, período e jogador."""
         try:
             name = match.players[match.player_id(jogador)][0] if jogador else None
         except (PlayerNotFound, AmbiguousPlayer) as exc:
@@ -41,7 +41,7 @@ def match_tools(match: Match) -> list:
 
     @tool
     def comparar_jogadores(jogador_a: str, jogador_b: str, periodo: Period | None = None) -> dict:
-        """Compara estatísticas de dois jogadores por nome ou ID. Períodos de 1 a 4 recortam as contagens."""
+        """Compara dois jogadores por nome ou ID na partida ou em um período de 1 a 4."""
         if periodo == 5:
             return {"erro": "Use consultar_eventos para a disputa de pênaltis."}
         try:
@@ -60,7 +60,7 @@ def match_tools(match: Match) -> list:
 
     @tool
     def lideres_da_partida(metrica: Metric, periodo: Period | None = None) -> dict:
-        """Determina todos os líderes de uma métrica, incluindo empates. Use passes para passes tentados e shots para finalizações."""
+        """Lista os líderes de uma métrica, incluindo empates. Use passes para tentativas e shots para finalizações."""
         if periodo == 5:
             return {"erro": "Use consultar_eventos para a disputa de pênaltis."}
         values = {pid: getattr(stats, metrica) for pid, stats in match.statistics(periodo).items()}
@@ -75,7 +75,7 @@ def match_tools(match: Match) -> list:
 
     @tool
     def consultar_placar() -> dict:
-        """Retorna o placar em jogo e o resultado da disputa de pênaltis, quando houver."""
+        """Mostra o placar da partida e, se houver disputa de pênaltis, o resultado das cobranças."""
         return match.score.model_dump()
 
     return [consultar_eventos, comparar_jogadores, lideres_da_partida, consultar_placar]
