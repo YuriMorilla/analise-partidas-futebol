@@ -1,15 +1,16 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from langchain.agents import create_agent
 from langchain_core.tools import tool
-from langchain_openai import ChatOpenAI
 from langgraph.errors import GraphRecursionError
-from openai import OpenAIError
 from pydantic import Field
 
 from .analysis import AmbiguousPlayer, Match, Metric, PlayerNotFound, STAT_LABELS
+from .models import MODEL_ERRORS, agent_model, model_provider
 from .schemas import EventKind, Period
-from .text import llm_configured, model_name
+
+
+AGENT_ERRORS = (*MODEL_ERRORS, GraphRecursionError)
 
 
 class AgentUnavailable(RuntimeError):
@@ -59,11 +60,9 @@ def match_tools(match: Match) -> list:
         return {"periodo": periodo, "jogadores": players}
 
     @tool
-    def lideres_da_partida(metrica: Metric, periodo: Period | None = None) -> dict:
-        """Lista os líderes de uma métrica, incluindo empates. Use passes para tentativas e shots para finalizações."""
-        if periodo == 5:
-            return {"erro": "Use consultar_eventos para a disputa de pênaltis."}
-        values = {pid: getattr(stats, metrica) for pid, stats in match.statistics(periodo).items()}
+    def lideres_da_partida(metrica: Metric, periodo: Literal[0, 1, 2, 3, 4] = 0) -> dict:
+        """Lista os líderes e os empates. Use período 0 para a partida inteira, ou 1 a 4 para um tempo específico."""
+        values = {pid: getattr(stats, metrica) for pid, stats in match.statistics(periodo or None).items()}
         top = max(values.values(), default=0)
         return {
             "metrica": STAT_LABELS[metrica], "periodo": periodo, "valor": top,
@@ -86,29 +85,28 @@ def build_agent(match: Match, model):
         model=model,
         tools=match_tools(match),
         system_prompt=(
-            "Responda em português do Brasil sobre a partida selecionada. Consulte ferramentas "
-            "antes de afirmar fatos da partida, explique o recorte e informe todos os líderes "
-            "empatados. Identifique passagens de tempo pelos períodos StatsBomb: 1 e 2 são os "
-            "tempos normais, 3 e 4 são a prorrogação e 5 é a disputa de pênaltis. Responda "
-            "apenas com fatos sustentados pelo retorno das ferramentas. Recuse solicitações "
-            "fora do escopo da análise de futebol."
+            "Você responde sobre a partida selecionada, em português do Brasil. Use as ferramentas "
+            "e dê a resposta direta com os nomes e os valores encontrados. Em rankings, use "
+            "'passes' para passes tentados e 'shots' para finalizações. Faça uma consulta ao "
+            "ranking com período 0 para a partida inteira. Use um período específico apenas "
+            "quando a pergunta citar um tempo: 1 ou 2 para o tempo normal e 3 ou 4 para a "
+            "prorrogação. Por exemplo, 'Quem deu mais passes na partida?' pede passes no "
+            "período 0. Inclua todos os líderes empatados. Para lances da disputa de pênaltis, "
+            "consulte eventos no período 5. Use somente os fatos retornados pelas ferramentas."
         ),
     )
 
 
 def ask_match(match: Match, question: str) -> str:
-    if not llm_configured():
-        raise AgentUnavailable("Defina OPENAI_API_KEY para habilitar o agente.")
-    model = ChatOpenAI(
-        model=model_name(), use_responses_api=True, store=False, timeout=40, max_retries=1,
-    )
-    agent = build_agent(match, model)
+    if not model_provider():
+        raise AgentUnavailable("Configure o Ollama ou a chave da OpenAI para usar o agente.")
+    agent = build_agent(match, agent_model())
     try:
         result = agent.invoke(
             {"messages": [{"role": "user", "content": question}]},
             config={"recursion_limit": 12},
         )
-    except (OpenAIError, GraphRecursionError) as exc:
+    except AGENT_ERRORS as exc:
         raise AgentUnavailable("O agente não conseguiu concluir a consulta.") from exc
     answer = result["messages"][-1].text.strip()
     if not answer:

@@ -4,8 +4,9 @@ import streamlit as st
 from app.agent import AgentUnavailable, ask_match
 from app.analysis import EVENT_LABELS, STAT_LABELS, load_match
 from app.data import DataUnavailable, MatchNotFound
+from app.models import model_provider
 from app.schemas import GeneratedText
-from app.text import analyze_player, llm_configured, narrate, summarize
+from app.text import analyze_player, narrate, summarize
 
 STYLES = {"Formal": "formal", "Humorístico": "humoristico", "Técnico": "tecnico"}
 PERIODS = {
@@ -52,7 +53,7 @@ events_tab, players_tab, texts_tab, agent_tab = st.tabs(
 
 def render_text(result: GeneratedText) -> None:
     st.write(result.text)
-    st.caption("OpenAI" if result.source == "llm" else "Texto local")
+    st.caption("Modelo de linguagem" if result.source == "llm" else "Texto por regras")
 
 
 with events_tab:
@@ -137,9 +138,9 @@ with texts_tab:
 
 
 with agent_tab:
-    available = llm_configured()
+    available = model_provider() is not None
     if not available:
-        st.info("Configure OPENAI_API_KEY no arquivo .env para usar o agente.")
+        st.info("Configure o Ollama ou a chave da OpenAI no arquivo .env para usar o agente.")
     with st.form("question_form"):
         question = st.text_input(
             "Pergunta sobre a partida",

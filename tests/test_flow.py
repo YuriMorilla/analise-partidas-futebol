@@ -8,7 +8,7 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, ToolMessage
 from streamlit.testing.v1 import AppTest
 
-from app import api, text
+from app import api, models, text
 from app.agent import build_agent
 from app.analysis import Match
 from app.data import get_raw_match
@@ -29,6 +29,7 @@ def event(index, kind, *, period=1, timestamp="00:00:00.000", team="Azul", playe
 @pytest.fixture
 def match(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
     joao = {"id": 1, "name": "João"}
     ana = {"id": 2, "name": "Ana"}
     lucas = {"id": 3, "name": "Lucas"}
@@ -114,6 +115,16 @@ def test_llm_uses_structured_match_facts(match, monkeypatch):
     request = client.__enter__.return_value.responses.create.call_args.kwargs
     assert '"first_goals": 2' in request["input"]
     assert request["store"] is False
+
+
+def test_ollama_works_without_a_key(match, monkeypatch):
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen3:4b-instruct")
+    mock_model = MagicMock()
+    mock_model.invoke.return_value = AIMessage(content="Azul venceu por 2 a 0.")
+    monkeypatch.setattr(text, "ollama_model", lambda: mock_model)
+    assert models.model_provider() == "ollama"
+    assert text.summarize(match).summary.source == "llm"
+    assert "first_goals" in mock_model.invoke.call_args.args[0][1][1]
 
 
 def test_streamlit_flow(match, monkeypatch):

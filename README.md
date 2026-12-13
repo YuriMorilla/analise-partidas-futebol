@@ -18,7 +18,14 @@ Ative o ambiente com `.\.venv\Scripts\Activate.ps1` no PowerShell ou `source .ve
 python -m pip install -r requirements.txt
 ```
 
-Para habilitar o agente e os textos da OpenAI, copie `.env.example` para `.env` e preencha `OPENAI_API_KEY`. Use `OPENAI_MODEL` para selecionar um modelo que aceite chamadas de ferramentas pela Responses API. Sem a chave, o resumo, o perfil e a narração usam os dados da partida para compor o texto localmente.
+### Modelo de linguagem
+
+Copie `.env.example` para `.env` e escolha um provedor.
+
+- **Ollama, sem chave**. Instale e inicie o [Ollama](https://ollama.com/download), execute `ollama pull qwen3:4b-instruct` e ajuste `OLLAMA_MODEL=qwen3:4b-instruct` no `.env`. O primeiro download do modelo ocupa cerca de 2,5 GB. As chamadas ao modelo rodam na máquina que hospeda o Ollama. [Ficha do modelo](https://ollama.com/library/qwen3:4b-instruct).
+- **OpenAI**. Preencha `OPENAI_API_KEY` e deixe `OLLAMA_MODEL` vazio. Use `OPENAI_MODEL` para selecionar um modelo que aceite chamadas de ferramentas pela Responses API.
+
+Sem um provedor configurado, o resumo, o perfil e a narração usam os dados da partida para compor o texto por regras. A consulta ao agente requer um provedor ativo.
 
 ## FastAPI
 
