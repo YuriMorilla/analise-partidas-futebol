@@ -4,7 +4,7 @@ from collections import Counter
 
 from openai import OpenAI
 
-from .analysis import EVENT_LABELS, Match
+from .analysis import EVENT_LABELS, STAT_LABELS, Match
 from .models import MODEL_ERRORS, model_provider, ollama_model, openai_model_name
 from .schemas import GeneratedText, MatchEvent, MatchNarration, MatchSummary, PlayerProfile, ProfileResponse, Score, Style
 
@@ -115,7 +115,10 @@ def _match_text(match: Match, style: Style | None = None) -> GeneratedText:
         "cartoes": cards,
     }
     if style == "tecnico":
-        facts["estatisticas_por_equipe"] = team_stats
+        facts["estatisticas_por_equipe"] = {
+            team: {STAT_LABELS[metric]: stats[metric] for metric in STAT_LABELS}
+            for team, stats in team_stats.items()
+        }
     task = "Informe o resultado da partida. Destaque os gols e as assistências e mencione os cartões registrados."
     if style:
         task = f"Narre a partida. {STYLES[style]}"
@@ -140,9 +143,15 @@ def analyze_player(profile: PlayerProfile, use_llm: bool = True) -> ProfileRespo
         f"Registrou {stats.shots} finalizações, {stats.tackles} tentativas de desarme, "
         f"{stats.goals} gols e {stats.assists} assistências."
     )
-    facts = profile.model_dump()
+    facts = {
+        "jogador": profile.name,
+        "equipe": profile.team,
+        "titular": profile.started,
+        "minutos": profile.minutes_played,
+        "estatisticas": {STAT_LABELS[metric]: value for metric, value in stats.model_dump().items()},
+    }
     text = (
-        _generate("Analise a participação do jogador nesta partida.", facts, fallback)
+        _generate("Em duas frases, descreva a participação do jogador com os números fornecidos.", facts, fallback)
         if use_llm else GeneratedText(text=fallback, source="deterministico")
     )
-    return ProfileResponse(**facts, analysis=text)
+    return ProfileResponse(**profile.model_dump(), analysis=text)
